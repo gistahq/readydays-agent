@@ -311,7 +311,17 @@ describe('ReadyDays CLI end-to-end', () => {
 
     for (const file of manifestFiles) {
       const content = readFileSync(join(REPO_ROOT, file), 'utf-8');
-      assert.doesNotThrow(() => JSON.parse(content), `${file} must be valid JSON`);
+      const parsed = JSON.parse(content);
+      if (typeof parsed.logo === 'string') {
+        assert.ok(statSync(join(REPO_ROOT, parsed.logo)).isFile(), `${file} logo must exist`);
+      }
+      if (Array.isArray(parsed.plugins)) {
+        for (const plugin of parsed.plugins) {
+          if (typeof plugin.logo === 'string') {
+            assert.ok(statSync(join(REPO_ROOT, plugin.logo)).isFile(), `${file} plugin logo must exist`);
+          }
+        }
+      }
     }
 
     const rootSkill = readFileSync(join(REPO_ROOT, 'SKILL.md'), 'utf-8');

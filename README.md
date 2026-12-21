@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="ReadyDays" width="96" />
+  <img src="assets/logo.png" alt="ReadyDays" width="96" />
 </p>
 
 <h1 align="center">ReadyDays Agent</h1>
