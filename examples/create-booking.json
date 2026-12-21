@@ -1,0 +1,13 @@
+{
+  "serviceId": "srv_haircut_30m",
+  "start": "2026-12-22T10:30:00Z",
+  "staffId": "staff_ana",
+  "locationId": "loc_braga",
+  "customer": {
+    "name": "Tiago M.",
+    "email": "tiago@example.com",
+    "phone": "+351912345678"
+  },
+  "notes": "Booked via ReadyDays agent CLI",
+  "notify": true
+}

@@ -1,0 +1,25 @@
+{
+  "name": "readydays-agent",
+  "description": "ReadyDays booking and diary automation for AI agents — manage bookings, availability, services, customers, and team schedules",
+  "owner": {
+    "name": "ReadyDays",
+    "email": "team@readydays.com"
+  },
+  "plugins": [
+    {
+      "name": "readydays",
+      "description": "ReadyDays booking and diary automation CLI — check live availability, create, reschedule, and cancel bookings, and manage services, customers, locations, team schedules, working hours, and time off.",
+      "category": "productivity",
+      "source": { "type": "local", "path": "./" },
+      "homepage": "https://www.readydays.com",
+      "keywords": [
+        "readydays",
+        "booking automation",
+        "appointment scheduling",
+        "online diary",
+        "calendar management"
+      ],
+      "domains": ["readydays.com"]
+    }
+  ]
+}

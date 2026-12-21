@@ -1,0 +1,27 @@
+{
+  "timezone": "Europe/Lisbon",
+  "monday": [
+    { "start": "09:00", "end": "13:00" },
+    { "start": "14:00", "end": "18:00" }
+  ],
+  "tuesday": [
+    { "start": "09:00", "end": "13:00" },
+    { "start": "14:00", "end": "18:00" }
+  ],
+  "wednesday": [
+    { "start": "09:00", "end": "13:00" },
+    { "start": "14:00", "end": "18:00" }
+  ],
+  "thursday": [
+    { "start": "09:00", "end": "13:00" },
+    { "start": "14:00", "end": "18:00" }
+  ],
+  "friday": [
+    { "start": "09:00", "end": "13:00" },
+    { "start": "14:00", "end": "18:00" }
+  ],
+  "saturday": [
+    { "start": "09:30", "end": "13:30" }
+  ],
+  "sunday": []
+}

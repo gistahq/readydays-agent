@@ -1,0 +1,24 @@
+{
+  "name": "readydays",
+  "version": "0.1.0",
+  "description": "ReadyDays booking and diary automation CLI — check live availability, create, reschedule, and cancel bookings, and manage services, customers, locations, team schedules, working hours, and time off.",
+  "author": {
+    "name": "ReadyDays",
+    "email": "team@readydays.com"
+  },
+  "homepage": "https://www.readydays.com",
+  "repository": "https://github.com/gistahq/readydays-agent",
+  "license": "MIT",
+  "logo": "assets/logo.svg",
+  "keywords": [
+    "readydays",
+    "bookings",
+    "appointments",
+    "scheduling",
+    "calendar",
+    "diary",
+    "availability",
+    "ai-agent"
+  ],
+  "skills": ["./skills/readydays"]
+}

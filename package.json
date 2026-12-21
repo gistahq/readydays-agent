@@ -1,0 +1,63 @@
+{
+  "name": "readydays",
+  "version": "0.1.0",
+  "description": "ReadyDays CLI & AI Agent Skill — manage bookings, availability, services, customers, team schedules, and working hours",
+  "main": "dist/index.js",
+  "bin": {
+    "readydays": "./dist/index.js"
+  },
+  "scripts": {
+    "dev": "tsup --watch",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run build && node --test tests/*.test.mjs",
+    "sync-skill": "mkdir -p skills/readydays && cp SKILL.md skills/readydays/SKILL.md",
+    "check-skill": "diff -u SKILL.md skills/readydays/SKILL.md",
+    "start": "node ./dist/index.js",
+    "prepublishOnly": "pnpm run build"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "SKILL.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "readydays",
+    "cli",
+    "bookings",
+    "appointments",
+    "scheduling",
+    "calendar",
+    "diary",
+    "availability",
+    "ai-agent",
+    "claude-code",
+    "cursor",
+    "gemini-cli",
+    "skills"
+  ],
+  "author": "ReadyDays <team@readydays.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gistahq/readydays-agent.git"
+  },
+  "homepage": "https://www.readydays.com",
+  "bugs": {
+    "url": "https://github.com/gistahq/readydays-agent/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "yargs": "^17.7.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/yargs": "^17.0.33",
+    "tsup": "^8.5.0",
+    "typescript": "^5.8.0"
+  }
+}
