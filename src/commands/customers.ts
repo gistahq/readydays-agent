@@ -1,33 +1,41 @@
-import { ReadyDaysAPI } from '../api';
-import { getConfig } from '../config';
-import type { CreateCustomerInput, UpdateCustomerInput } from '../types';
-import { handleCommandError, printJson, readJsonFile } from '../utils';
+import { ReadyDaysMcpClient } from '../mcp-client';
+import {
+  getCliVersion,
+  handleCommandError,
+  parseCsv,
+  printJson,
+  readJsonFile,
+} from '../utils';
+
+function client(): ReadyDaysMcpClient {
+  return new ReadyDaysMcpClient(getCliVersion());
+}
 
 export async function listCustomers(args: {
-  search?: string;
+  q?: string;
+  tag?: string;
   limit?: number;
-  page?: number;
+  cursor?: string;
 }) {
   try {
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.listCustomers({
-      search: args.search,
-      limit: args.limit,
-      page: args.page,
-    });
-    printJson(result);
+    printJson(
+      await client().callTool('customers_list', {
+        q: args.q,
+        tag: args.tag,
+        limit: args.limit,
+        cursor: args.cursor,
+      })
+    );
   } catch (error) {
     handleCommandError('customers:list', error);
   }
 }
 
-export async function getCustomer(args: { id: string }) {
+export async function getCustomerHistory(args: { id: string }) {
   try {
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.getCustomer(args.id);
-    printJson(result);
+    printJson(await client().callTool('customers_history', { id: args.id }));
   } catch (error) {
-    handleCommandError('customers:get', error);
+    handleCommandError('customers:history', error);
   }
 }
 
@@ -36,28 +44,26 @@ export async function createCustomer(args: {
   name?: string;
   email?: string;
   phone?: string;
-  notes?: string;
+  tags?: string | string[];
+  birthday?: string;
 }) {
   try {
-    let payload: CreateCustomerInput;
-
+    let payload: Record<string, unknown>;
     if (args.json) {
-      payload = readJsonFile<CreateCustomerInput>(args.json);
+      payload = readJsonFile<Record<string, unknown>>(args.json);
     } else {
-      if (!args.name) {
-        throw new Error('--name is required unless --json is provided.');
-      }
+      if (!args.name) throw new Error('--name is required unless --json is provided.');
+      const tags = parseCsv(args.tags);
       payload = {
         name: args.name,
-        ...(args.email ? { email: args.email } : {}),
-        ...(args.phone ? { phone: args.phone } : {}),
-        ...(args.notes ? { notes: args.notes } : {}),
+        ...(args.email !== undefined ? { email: args.email } : {}),
+        ...(args.phone !== undefined ? { phone: args.phone } : {}),
+        ...(tags !== undefined ? { tags } : {}),
+        ...(args.birthday !== undefined ? { birthday: args.birthday } : {}),
       };
     }
 
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.createCustomer(payload);
-    printJson(result);
+    printJson(await client().callTool('customers_create', payload));
   } catch (error) {
     handleCommandError('customers:create', error);
   }
@@ -69,29 +75,29 @@ export async function updateCustomer(args: {
   name?: string;
   email?: string;
   phone?: string;
-  notes?: string;
+  tags?: string | string[];
+  birthday?: string;
 }) {
   try {
-    let payload: UpdateCustomerInput;
-
+    let payload: Record<string, unknown>;
     if (args.json) {
-      payload = readJsonFile<UpdateCustomerInput>(args.json);
+      payload = { id: args.id, ...readJsonFile<Record<string, unknown>>(args.json) };
     } else {
+      const tags = parseCsv(args.tags);
       payload = {
+        id: args.id,
         ...(args.name !== undefined ? { name: args.name } : {}),
         ...(args.email !== undefined ? { email: args.email } : {}),
         ...(args.phone !== undefined ? { phone: args.phone } : {}),
-        ...(args.notes !== undefined ? { notes: args.notes } : {}),
+        ...(tags !== undefined ? { tags } : {}),
+        ...(args.birthday !== undefined ? { birthday: args.birthday } : {}),
       };
-
-      if (Object.keys(payload).length === 0) {
-        throw new Error('Provide at least one field to update or pass --json.');
+      if (Object.keys(payload).length <= 1) {
+        throw new Error('Provide at least one field to update (--name, --email, --phone, --tags, --birthday) or --json.');
       }
     }
 
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.updateCustomer(args.id, payload);
-    printJson(result);
+    printJson(await client().callTool('customers_update', payload));
   } catch (error) {
     handleCommandError('customers:update', error);
   }

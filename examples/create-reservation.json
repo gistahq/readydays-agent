@@ -1,0 +1,12 @@
+{
+  "unitId": "unit_suite_1",
+  "checkIn": "2026-12-24",
+  "checkOut": "2026-12-27",
+  "guests": 2,
+  "pets": 0,
+  "newCustomer": {
+    "name": "Maria Costa",
+    "email": "maria@example.com",
+    "phone": "+351919876543"
+  }
+}

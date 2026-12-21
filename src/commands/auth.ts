@@ -1,73 +1,60 @@
-import { createInterface } from 'node:readline/promises';
-import { ReadyDaysAPI } from '../api';
 import {
-  DEFAULT_API_URL,
   deleteCredentials,
   getAuthStatus,
-  getConfig,
   getCredentialsPath,
-  maskApiKey,
-  normalizeApiUrl,
-  saveCredentials,
+  loadCredentials,
+  maskToken,
+  resolveOriginAndMcpUrl,
 } from '../config';
-import { handleCommandError, printJson } from '../utils';
-
-async function promptForApiKey(): Promise<string> {
-  if (!process.stdin.isTTY) {
-    throw new Error(
-      'No API key provided. Pass --api-key <key> or set READYDAYS_API_KEY in the environment.'
-    );
-  }
-
-  const rl = createInterface({
-    input: process.stdin,
-    output: process.stderr,
-  });
-
-  try {
-    const answer = await rl.question('Enter your ReadyDays API key: ');
-    return answer.trim();
-  } finally {
-    rl.close();
-  }
-}
+import { ReadyDaysMcpClient } from '../mcp-client';
+import { loginWithOAuthLoopback, revokeOAuthToken } from '../oauth';
+import type { BrandId, OAuthScope } from '../types';
+import { getCliVersion, handleCommandError, printJson } from '../utils';
 
 export async function authLogin(args: {
-  apiKey?: string;
-  apiUrl?: string;
-  businessId?: string;
-  verify?: boolean;
+  brand?: BrandId;
+  origin?: string;
+  readOnly?: boolean;
+  noOpen?: boolean;
+  timeout?: number;
 }) {
   try {
-    const apiKey = (args.apiKey || process.env.READYDAYS_API_KEY || (await promptForApiKey())).trim();
-    if (!apiKey) {
-      throw new Error('API key cannot be empty.');
-    }
-
-    const apiUrl = normalizeApiUrl(
-      args.apiUrl || process.env.READYDAYS_API_URL || DEFAULT_API_URL
-    );
-
-    let verifiedAccount: unknown = undefined;
-    if (args.verify) {
-      const api = new ReadyDaysAPI({ apiKey, apiUrl });
-      verifiedAccount = await api.getMe();
-    }
-
-    const saved = saveCredentials({
-      apiKey,
-      apiUrl,
-      businessId: args.businessId,
+    const { origin } = resolveOriginAndMcpUrl({
+      brand: args.brand,
+      origin: args.origin,
     });
+    const scopes: OAuthScope[] = args.readOnly
+      ? ['mcp:read']
+      : ['mcp:read', 'mcp:write'];
+
+    const saved = await loginWithOAuthLoopback({
+      origin,
+      scopes,
+      noOpen: args.noOpen,
+      timeoutSeconds: args.timeout,
+    });
+
+    // Fetch business context immediately so the caller sees which business/role/scopes connected.
+    let context: unknown = undefined;
+    try {
+      const client = new ReadyDaysMcpClient(getCliVersion());
+      context = await client.callTool('get_context', {});
+    } catch {
+      // Non-fatal: tokens were already issued and saved
+    }
 
     printJson({
       ok: true,
       authenticated: true,
-      apiUrl: saved.apiUrl,
-      apiKeyPreview: maskApiKey(saved.apiKey),
+      origin: saved.origin,
+      mcpUrl: saved.resource,
+      scopes: saved.scopes,
+      tokenPreview: maskToken(saved.accessToken),
+      ...(saved.expiresAt !== undefined
+        ? { expiresAt: new Date(saved.expiresAt).toISOString() }
+        : {}),
       credentialsFile: getCredentialsPath(),
-      verified: Boolean(args.verify),
-      ...(verifiedAccount !== undefined ? { account: verifiedAccount } : {}),
+      ...(context !== undefined ? { context } : {}),
     });
   } catch (error) {
     handleCommandError('auth:login', error);
@@ -81,19 +68,18 @@ export async function authStatus(args: { verify?: boolean }) {
     if (!status.authenticated) {
       printJson(status);
       process.stderr.write(
-        'Not authenticated. Run `readydays auth:login --api-key <key>` or export READYDAYS_API_KEY.\n'
+        'Not authenticated. Run `readydays auth:login` (OAuth 2.1) or set READYDAYS_ACCESS_TOKEN.\n'
       );
       process.exit(1);
     }
 
     if (args.verify) {
-      const config = getConfig();
-      const api = new ReadyDaysAPI(config);
-      const account = await api.getMe();
+      const client = new ReadyDaysMcpClient(getCliVersion());
+      const context = await client.callTool('get_context', {});
       printJson({
-        ...status,
+        ...getAuthStatus(),
         verified: true,
-        account,
+        context,
       });
       return;
     }
@@ -104,14 +90,30 @@ export async function authStatus(args: { verify?: boolean }) {
   }
 }
 
-export async function authLogout() {
+export async function authLogout(args: { revoke?: boolean }) {
   try {
+    const stored = loadCredentials();
+    let revoked = false;
+    let revokeWarning: string | undefined;
+
+    if (args.revoke !== false && stored) {
+      const tokenToRevoke = stored.refreshToken || stored.accessToken;
+      try {
+        await revokeOAuthToken(stored.origin, tokenToRevoke);
+        revoked = true;
+      } catch (error) {
+        revokeWarning = error instanceof Error ? error.message : String(error);
+      }
+    }
+
     const removed = deleteCredentials();
     printJson({
       ok: true,
       removed,
+      revoked,
+      ...(revokeWarning ? { revokeWarning } : {}),
       credentialsFile: getCredentialsPath(),
-      envKeyPresent: Boolean(process.env.READYDAYS_API_KEY?.trim()),
+      envTokenPresent: Boolean(process.env.READYDAYS_ACCESS_TOKEN?.trim()),
     });
   } catch (error) {
     handleCommandError('auth:logout', error);

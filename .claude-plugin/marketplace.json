@@ -5,13 +5,13 @@
     "email": "team@readydays.com"
   },
   "metadata": {
-    "description": "ReadyDays booking and diary automation skill for AI agents",
+    "description": "ReadyDays appointments, holiday stays, shifts, and leave automation skill & CLI over OAuth 2.1 MCP",
     "version": "0.1.0"
   },
   "plugins": [
     {
       "name": "readydays",
-      "description": "ReadyDays booking and diary automation CLI — check live availability, create, reschedule, and cancel bookings, and manage services, customers, locations, team schedules, working hours, and time off.",
+      "description": "ReadyDays booking, holiday stays, and workforce scheduling CLI & MCP server over OAuth 2.1 (no API keys): manage appointments, live availability, customers, services, accommodation stays, shifts, leave requests, blocked time, and monthly reports.",
       "source": "./",
       "strict": false,
       "skills": ["./skills/readydays"]

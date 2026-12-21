@@ -1,6 +1,6 @@
 {
   "name": "readydays-agent",
-  "description": "ReadyDays booking and diary automation for AI agents — manage bookings, availability, services, customers, and team schedules",
+  "description": "ReadyDays appointments, holiday stays, shifts, and leave automation over OAuth 2.1 MCP",
   "owner": {
     "name": "ReadyDays",
     "email": "team@readydays.com"
@@ -8,18 +8,19 @@
   "plugins": [
     {
       "name": "readydays",
-      "description": "ReadyDays booking and diary automation CLI — check live availability, create, reschedule, and cancel bookings, and manage services, customers, locations, team schedules, working hours, and time off.",
+      "description": "ReadyDays booking, holiday stays, and workforce scheduling over OAuth 2.1 MCP. Manage appointments, live availability, customers, services, accommodation stays, shifts, leave, blocked time, and monthly reports.",
       "category": "productivity",
       "source": { "type": "local", "path": "./" },
-      "homepage": "https://www.readydays.com",
+      "homepage": "https://www.readydays.com/mcp",
       "keywords": [
         "readydays",
-        "booking automation",
+        "readydays mcp",
         "appointment scheduling",
-        "online diary",
-        "calendar management"
+        "holiday rentals",
+        "shift scheduling",
+        "leave management"
       ],
-      "domains": ["readydays.com"]
+      "domains": ["readydays.com", "calendariovirtual.com"]
     }
   ]
 }

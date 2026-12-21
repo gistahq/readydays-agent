@@ -1,23 +1,31 @@
 {
   "name": "readydays",
   "version": "0.1.0",
-  "description": "ReadyDays booking and diary automation CLI — check live availability, create, reschedule, and cancel bookings, and manage services, customers, locations, team schedules, working hours, and time off.",
+  "description": "ReadyDays booking, holiday stays, and workforce scheduling over OAuth 2.1 MCP. Manage appointments, live availability, customers, services, accommodation stays, shifts, leave, blocked time, and monthly reports.",
   "author": {
     "name": "ReadyDays",
     "email": "team@readydays.com",
     "url": "https://www.readydays.com"
   },
-  "homepage": "https://www.readydays.com",
+  "homepage": "https://www.readydays.com/mcp",
   "repository": "https://github.com/gistahq/readydays-agent",
   "license": "MIT",
   "logo": "assets/logo.png",
   "keywords": [
     "readydays",
+    "readydays mcp",
     "readydays cli",
-    "booking automation",
     "appointment scheduling",
-    "online diary",
-    "availability"
+    "holiday rentals",
+    "shift scheduling",
+    "leave management"
   ],
-  "skills": ["./skills/readydays"]
+  "skills": ["./skills/readydays"],
+  "mcpServers": {
+    "readydays": {
+      "type": "http",
+      "url": "https://www.readydays.com/api/mcp",
+      "note": "Official ReadyDays MCP server (hosted, stateless Streamable HTTP). Authorizes via OAuth 2.1 + PKCE on first connection after enabling MCP in ReadyDays Settings → Privacy; no API key required."
+    }
+  }
 }

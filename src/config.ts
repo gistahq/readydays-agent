@@ -1,9 +1,27 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs';
-import { homedir } from 'os';
-import { join } from 'path';
-import type { AuthStatusResult, ReadyDaysConfig, StoredCredentials } from './types';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import type {
+  AuthStatusResult,
+  BrandId,
+  OAuthScope,
+  StoredCredentials,
+} from './types';
+import { OAUTH_SCOPES } from './types';
 
-export const DEFAULT_API_URL = 'https://api.readydays.com';
+export const BRAND_ORIGINS: Record<BrandId, string> = {
+  readydays: 'https://www.readydays.com',
+  calendario: 'https://www.calendariovirtual.com',
+};
+
+export const DEFAULT_ORIGIN = BRAND_ORIGINS.readydays;
 
 export function getConfigDir(): string {
   return process.env.READYDAYS_CONFIG_DIR || join(homedir(), '.readydays');
@@ -13,15 +31,81 @@ export function getCredentialsPath(): string {
   return join(getConfigDir(), 'credentials.json');
 }
 
-export function normalizeApiUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '');
+export function normalizeOrigin(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  const parsed = new URL(trimmed);
+  return `${parsed.protocol}//${parsed.host}`;
 }
 
-export function maskApiKey(apiKey: string): string {
-  if (apiKey.length <= 8) {
-    return `${apiKey.slice(0, 2)}***`;
+export function normalizeMcpUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  const parsed = new URL(trimmed);
+  return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+}
+
+export function mcpUrlForOrigin(origin: string): string {
+  return `${normalizeOrigin(origin)}/api/mcp`;
+}
+
+export function resolveOriginAndMcpUrl(overrides?: {
+  brand?: BrandId;
+  origin?: string;
+  mcpUrl?: string;
+}): { origin: string; mcpUrl: string } {
+  if (overrides?.mcpUrl?.trim()) {
+    const mcpUrl = normalizeMcpUrl(overrides.mcpUrl);
+    return { origin: normalizeOrigin(mcpUrl), mcpUrl };
   }
-  return `${apiKey.slice(0, 4)}...${apiKey.slice(-4)}`;
+  if (overrides?.origin?.trim()) {
+    const origin = normalizeOrigin(overrides.origin);
+    return { origin, mcpUrl: mcpUrlForOrigin(origin) };
+  }
+  if (overrides?.brand) {
+    const origin = BRAND_ORIGINS[overrides.brand];
+    return { origin, mcpUrl: mcpUrlForOrigin(origin) };
+  }
+
+  const envMcpUrl = process.env.READYDAYS_MCP_URL?.trim();
+  if (envMcpUrl) {
+    const mcpUrl = normalizeMcpUrl(envMcpUrl);
+    return { origin: normalizeOrigin(mcpUrl), mcpUrl };
+  }
+
+  const envOrigin = process.env.READYDAYS_ORIGIN?.trim();
+  if (envOrigin) {
+    const origin = normalizeOrigin(envOrigin);
+    return { origin, mcpUrl: mcpUrlForOrigin(origin) };
+  }
+
+  const stored = loadCredentials();
+  if (stored?.origin) {
+    const origin = normalizeOrigin(stored.origin);
+    return { origin, mcpUrl: stored.resource || mcpUrlForOrigin(origin) };
+  }
+
+  return { origin: DEFAULT_ORIGIN, mcpUrl: mcpUrlForOrigin(DEFAULT_ORIGIN) };
+}
+
+export function parseScopes(raw?: string | readonly string[]): OAuthScope[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.trim().split(/\s+/).filter(Boolean)
+      : [];
+  const valid: OAuthScope[] = [];
+  for (const item of list) {
+    if ((OAUTH_SCOPES as readonly string[]).includes(item) && !valid.includes(item as OAuthScope)) {
+      valid.push(item as OAuthScope);
+    }
+  }
+  return valid;
+}
+
+export function maskToken(token: string): string {
+  if (token.length <= 10) {
+    return `${token.slice(0, 2)}***`;
+  }
+  return `${token.slice(0, 6)}...${token.slice(-4)}`;
 }
 
 export function loadCredentials(): StoredCredentials | null {
@@ -32,13 +116,18 @@ export function loadCredentials(): StoredCredentials | null {
     }
     const raw = readFileSync(credentialsFile, 'utf-8');
     const parsed = JSON.parse(raw) as Partial<StoredCredentials>;
-    if (!parsed.apiKey || typeof parsed.apiKey !== 'string') {
+    if (!parsed.accessToken || typeof parsed.accessToken !== 'string') {
       return null;
     }
+    const origin = normalizeOrigin(parsed.origin || DEFAULT_ORIGIN);
     return {
-      apiKey: parsed.apiKey,
-      apiUrl: normalizeApiUrl(parsed.apiUrl || DEFAULT_API_URL),
-      businessId: parsed.businessId,
+      origin,
+      resource: parsed.resource ? normalizeMcpUrl(parsed.resource) : mcpUrlForOrigin(origin),
+      clientId: typeof parsed.clientId === 'string' ? parsed.clientId : undefined,
+      accessToken: parsed.accessToken,
+      refreshToken: typeof parsed.refreshToken === 'string' ? parsed.refreshToken : undefined,
+      expiresAt: typeof parsed.expiresAt === 'number' ? parsed.expiresAt : undefined,
+      scopes: parseScopes(parsed.scopes),
       updatedAt: parsed.updatedAt || new Date().toISOString(),
     };
   } catch {
@@ -46,11 +135,7 @@ export function loadCredentials(): StoredCredentials | null {
   }
 }
 
-export function saveCredentials(input: {
-  apiKey: string;
-  apiUrl?: string;
-  businessId?: string;
-}): StoredCredentials {
+export function saveCredentials(input: Omit<StoredCredentials, 'updatedAt'>): StoredCredentials {
   const configDir = getConfigDir();
   const credentialsFile = getCredentialsPath();
 
@@ -58,10 +143,15 @@ export function saveCredentials(input: {
     mkdirSync(configDir, { recursive: true, mode: 0o700 });
   }
 
+  const origin = normalizeOrigin(input.origin);
   const record: StoredCredentials = {
-    apiKey: input.apiKey.trim(),
-    apiUrl: normalizeApiUrl(input.apiUrl || DEFAULT_API_URL),
-    ...(input.businessId ? { businessId: input.businessId } : {}),
+    origin,
+    resource: normalizeMcpUrl(input.resource || mcpUrlForOrigin(origin)),
+    ...(input.clientId ? { clientId: input.clientId } : {}),
+    accessToken: input.accessToken.trim(),
+    ...(input.refreshToken ? { refreshToken: input.refreshToken.trim() } : {}),
+    ...(input.expiresAt !== undefined ? { expiresAt: input.expiresAt } : {}),
+    scopes: parseScopes(input.scopes),
     updatedAt: new Date().toISOString(),
   };
 
@@ -83,58 +173,46 @@ export function deleteCredentials(): boolean {
   return true;
 }
 
-export function getAuthStatus(): AuthStatusResult {
-  const envApiKey = process.env.READYDAYS_API_KEY?.trim();
-  const envApiUrl = process.env.READYDAYS_API_URL?.trim();
+export function getAuthStatus(now = Date.now()): AuthStatusResult {
+  const envToken = process.env.READYDAYS_ACCESS_TOKEN?.trim();
   const stored = loadCredentials();
+  const { origin, mcpUrl } = resolveOriginAndMcpUrl();
 
-  if (envApiKey) {
+  if (envToken) {
     return {
       authenticated: true,
       source: 'env',
-      apiUrl: normalizeApiUrl(envApiUrl || stored?.apiUrl || DEFAULT_API_URL),
-      apiKeyPreview: maskApiKey(envApiKey),
-      ...(stored?.businessId ? { businessId: stored.businessId } : {}),
+      origin,
+      mcpUrl,
+      scopes: stored?.scopes ?? [],
+      tokenPreview: maskToken(envToken),
     };
   }
 
   if (stored) {
+    const expired = stored.expiresAt !== undefined ? stored.expiresAt <= now : false;
     return {
       authenticated: true,
       source: 'credentials',
-      apiUrl: normalizeApiUrl(envApiUrl || stored.apiUrl || DEFAULT_API_URL),
-      apiKeyPreview: maskApiKey(stored.apiKey),
+      origin,
+      mcpUrl,
+      scopes: stored.scopes,
+      tokenPreview: maskToken(stored.accessToken),
+      ...(stored.expiresAt !== undefined
+        ? { expiresAt: new Date(stored.expiresAt).toISOString(), expired }
+        : {}),
+      hasRefreshToken: Boolean(stored.refreshToken),
+      ...(stored.clientId ? { clientId: stored.clientId } : {}),
       credentialsFile: getCredentialsPath(),
-      ...(stored.businessId ? { businessId: stored.businessId } : {}),
     };
   }
 
   return {
     authenticated: false,
     source: 'none',
-    apiUrl: normalizeApiUrl(envApiUrl || DEFAULT_API_URL),
+    origin,
+    mcpUrl,
+    scopes: [],
     credentialsFile: getCredentialsPath(),
-  };
-}
-
-export function getConfig(overrides?: { apiKey?: string; apiUrl?: string }): ReadyDaysConfig {
-  const envApiKey = process.env.READYDAYS_API_KEY?.trim();
-  const envApiUrl = process.env.READYDAYS_API_URL?.trim();
-  const stored = loadCredentials();
-
-  const apiKey = overrides?.apiKey?.trim() || envApiKey || stored?.apiKey;
-  const apiUrl = normalizeApiUrl(
-    overrides?.apiUrl || envApiUrl || stored?.apiUrl || DEFAULT_API_URL
-  );
-
-  if (!apiKey) {
-    throw new Error(
-      'Not authenticated. Set READYDAYS_API_KEY or run `readydays auth:login --api-key <your_key>`.'
-    );
-  }
-
-  return {
-    apiKey,
-    apiUrl,
   };
 }

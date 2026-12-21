@@ -1,19 +1,11 @@
 {
   "name": "readydays",
   "version": "0.1.0",
-  "description": "ReadyDays booking and diary automation: check live availability, create, reschedule, and cancel bookings, and manage services, customers, locations, team schedules, working hours, and time off via the ReadyDays CLI.",
-  "settings": [
-    {
-      "name": "ReadyDays API Key",
-      "description": "API key for your ReadyDays account (saved securely as READYDAYS_API_KEY).",
-      "envVar": "READYDAYS_API_KEY",
-      "sensitive": true
-    },
-    {
-      "name": "ReadyDays API URL",
-      "description": "Optional API base URL override (defaults to https://api.readydays.com).",
-      "envVar": "READYDAYS_API_URL",
-      "sensitive": false
+  "description": "ReadyDays & Calendário Virtual AI agent integration: manage appointments, live availability, customers, services, holiday stays, shifts, leave, blocked time, and monthly reports over OAuth 2.1 MCP (no API keys). Bundles the readydays skill and hosted MCP server.",
+  "mcpServers": {
+    "readydays": {
+      "httpUrl": "https://www.readydays.com/api/mcp",
+      "description": "Official ReadyDays MCP server (hosted, stateless Streamable HTTP). Authorizes via OAuth 2.1 + PKCE on first connection after enabling MCP in ReadyDays Settings → Privacy; no API key required."
     }
-  ]
+  }
 }

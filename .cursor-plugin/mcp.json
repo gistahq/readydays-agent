@@ -1,0 +1,6 @@
+{
+  "readydays": {
+    "type": "http",
+    "url": "https://www.readydays.com/api/mcp"
+  }
+}

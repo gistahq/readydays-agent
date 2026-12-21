@@ -1,24 +1,27 @@
 {
   "name": "readydays",
   "version": "0.1.0",
-  "description": "ReadyDays booking and diary automation CLI — check live availability, create, reschedule, and cancel bookings, and manage services, customers, locations, team schedules, working hours, and time off.",
+  "description": "ReadyDays booking, holiday stays, and workforce scheduling CLI & MCP server over OAuth 2.1 (no API keys): manage appointments, live availability, customers, services, accommodation stays, shifts, leave requests, blocked time, and monthly reports.",
   "author": {
     "name": "ReadyDays",
     "email": "team@readydays.com",
     "url": "https://www.readydays.com"
   },
-  "homepage": "https://www.readydays.com",
+  "homepage": "https://www.readydays.com/mcp",
   "repository": "https://github.com/gistahq/readydays-agent",
   "license": "MIT",
   "skills": ["./skills/readydays"],
   "keywords": [
     "readydays",
-    "bookings",
+    "calendario-virtual",
+    "mcp",
+    "oauth2",
     "appointments",
+    "bookings",
+    "holiday-rentals",
+    "shifts",
+    "leave",
     "scheduling",
-    "calendar",
-    "diary",
-    "availability",
     "ai-agent"
   ]
 }

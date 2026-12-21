@@ -1,0 +1,9 @@
+{
+  "name": "Haircut",
+  "description": "30-minute haircut and finish",
+  "durationMinutes": 30,
+  "priceCents": 2500,
+  "professionalIds": ["pro_ana"],
+  "locations": ["in_person"],
+  "active": true
+}

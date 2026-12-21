@@ -1,73 +1,84 @@
-import { ReadyDaysAPI } from '../api';
-import { getConfig } from '../config';
-import type { ServiceInput, ServiceUpdateInput } from '../types';
-import { handleCommandError, printJson, readJsonFile } from '../utils';
+import { ReadyDaysMcpClient } from '../mcp-client';
+import { APPOINTMENT_LOCATIONS } from '../types';
+import {
+  getCliVersion,
+  handleCommandError,
+  parseCsv,
+  printJson,
+  readJsonFile,
+} from '../utils';
 
-export async function listServices(args: {
-  locationId?: string;
-  staffId?: string;
-  active?: boolean;
-}) {
-  try {
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.listServices({
-      locationId: args.locationId,
-      staffId: args.staffId,
-      active: args.active,
-    });
-    printJson(result);
-  } catch (error) {
-    handleCommandError('services:list', error);
-  }
+function client(): ReadyDaysMcpClient {
+  return new ReadyDaysMcpClient(getCliVersion());
 }
 
-export async function getService(args: { id: string }) {
+function parseServiceLocations(raw?: string | string[]): string[] | undefined {
+  const locs = parseCsv(raw);
+  if (!locs) return undefined;
+  for (const loc of locs) {
+    if (!(APPOINTMENT_LOCATIONS as readonly string[]).includes(loc)) {
+      throw new Error(
+        `Invalid location "${loc}". Allowed values: ${APPOINTMENT_LOCATIONS.join(', ')}.`
+      );
+    }
+  }
+  return locs;
+}
+
+export async function listServices() {
   try {
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.getService(args.id);
-    printJson(result);
+    printJson(await client().callTool('services_list', {}));
   } catch (error) {
-    handleCommandError('services:get', error);
+    handleCommandError('services:list', error);
   }
 }
 
 export async function createService(args: {
   json?: string;
   name?: string;
-  duration?: number;
-  price?: number;
-  currency?: string;
   description?: string;
-  locationId?: string;
+  duration?: number;
+  priceCents?: number;
+  professionalIds?: string | string[];
+  locations?: string | string[];
+  locationIds?: string | string[];
+  taxRateId?: string;
+  serviceCategoryId?: string;
+  addonOnly?: boolean;
   active?: boolean;
 }) {
   try {
-    let payload: ServiceInput;
-
+    let payload: Record<string, unknown>;
     if (args.json) {
-      payload = readJsonFile<ServiceInput>(args.json);
+      payload = readJsonFile<Record<string, unknown>>(args.json);
     } else {
-      if (!args.name) {
-        throw new Error('--name is required unless --json is provided.');
-      }
+      if (!args.name) throw new Error('--name is required unless --json is provided.');
       if (args.duration === undefined) {
-        throw new Error('--duration (minutes) is required unless --json is provided.');
+        throw new Error('--duration (minutes, 0–480) is required unless --json is provided.');
       }
+
+      const professionalIds = parseCsv(args.professionalIds);
+      const locations = parseServiceLocations(args.locations);
+      const locationIds = parseCsv(args.locationIds);
 
       payload = {
         name: args.name,
         durationMinutes: args.duration,
-        ...(args.price !== undefined ? { price: args.price } : {}),
-        ...(args.currency ? { currency: args.currency } : {}),
-        ...(args.description ? { description: args.description } : {}),
-        ...(args.locationId ? { locationId: args.locationId } : {}),
+        ...(args.description !== undefined ? { description: args.description } : {}),
+        ...(args.priceCents !== undefined ? { priceCents: args.priceCents } : {}),
+        ...(professionalIds !== undefined ? { professionalIds } : {}),
+        ...(locations !== undefined ? { locations } : {}),
+        ...(locationIds !== undefined ? { locationIds } : {}),
+        ...(args.taxRateId !== undefined ? { taxRateId: args.taxRateId } : {}),
+        ...(args.serviceCategoryId !== undefined
+          ? { serviceCategoryId: args.serviceCategoryId }
+          : {}),
+        ...(args.addonOnly !== undefined ? { addonOnly: args.addonOnly } : {}),
         ...(args.active !== undefined ? { active: args.active } : {}),
       };
     }
 
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.createService(payload);
-    printJson(result);
+    printJson(await client().callTool('services_create', payload));
   } catch (error) {
     handleCommandError('services:create', error);
   }
@@ -77,48 +88,55 @@ export async function updateService(args: {
   id: string;
   json?: string;
   name?: string;
-  duration?: number;
-  price?: number;
-  currency?: string;
   description?: string;
-  locationId?: string;
+  duration?: number;
+  priceCents?: number;
+  clearPrice?: boolean;
+  professionalIds?: string | string[];
+  locations?: string | string[];
+  locationIds?: string | string[];
+  taxRateId?: string;
+  serviceCategoryId?: string;
+  addonOnly?: boolean;
   active?: boolean;
 }) {
   try {
-    let payload: ServiceUpdateInput;
-
+    let payload: Record<string, unknown>;
     if (args.json) {
-      payload = readJsonFile<ServiceUpdateInput>(args.json);
+      payload = { id: args.id, ...readJsonFile<Record<string, unknown>>(args.json) };
     } else {
+      const professionalIds = parseCsv(args.professionalIds);
+      const locations = parseServiceLocations(args.locations);
+      const locationIds = parseCsv(args.locationIds);
+
       payload = {
+        id: args.id,
         ...(args.name !== undefined ? { name: args.name } : {}),
-        ...(args.duration !== undefined ? { durationMinutes: args.duration } : {}),
-        ...(args.price !== undefined ? { price: args.price } : {}),
-        ...(args.currency !== undefined ? { currency: args.currency } : {}),
         ...(args.description !== undefined ? { description: args.description } : {}),
-        ...(args.locationId !== undefined ? { locationId: args.locationId } : {}),
+        ...(args.duration !== undefined ? { durationMinutes: args.duration } : {}),
+        ...(args.clearPrice
+          ? { priceCents: null }
+          : args.priceCents !== undefined
+            ? { priceCents: args.priceCents }
+            : {}),
+        ...(professionalIds !== undefined ? { professionalIds } : {}),
+        ...(locations !== undefined ? { locations } : {}),
+        ...(locationIds !== undefined ? { locationIds } : {}),
+        ...(args.taxRateId !== undefined ? { taxRateId: args.taxRateId } : {}),
+        ...(args.serviceCategoryId !== undefined
+          ? { serviceCategoryId: args.serviceCategoryId }
+          : {}),
+        ...(args.addonOnly !== undefined ? { addonOnly: args.addonOnly } : {}),
         ...(args.active !== undefined ? { active: args.active } : {}),
       };
 
-      if (Object.keys(payload).length === 0) {
+      if (Object.keys(payload).length <= 1) {
         throw new Error('Provide at least one field to update or pass --json.');
       }
     }
 
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.updateService(args.id, payload);
-    printJson(result);
+    printJson(await client().callTool('services_update', payload));
   } catch (error) {
     handleCommandError('services:update', error);
-  }
-}
-
-export async function deleteService(args: { id: string }) {
-  try {
-    const api = new ReadyDaysAPI(getConfig());
-    const result = await api.deleteService(args.id);
-    printJson(result);
-  } catch (error) {
-    handleCommandError('services:delete', error);
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "readydays",
   "version": "0.1.0",
-  "description": "ReadyDays CLI & AI Agent Skill — manage bookings, availability, services, customers, team schedules, and working hours",
+  "description": "ReadyDays & Calendário Virtual CLI and AI Agent Skill — connect over OAuth 2.1 MCP to manage appointments, holiday stays, services, customers, shifts, leave, blocked time, and reports",
   "main": "dist/index.js",
   "bin": {
     "readydays": "./dist/index.js"
@@ -25,12 +25,17 @@
   ],
   "keywords": [
     "readydays",
+    "calendario-virtual",
+    "mcp",
+    "oauth2",
     "cli",
-    "bookings",
     "appointments",
+    "bookings",
+    "holiday-rentals",
+    "shifts",
+    "leave",
     "scheduling",
     "calendar",
-    "diary",
     "availability",
     "ai-agent",
     "claude-code",
@@ -44,7 +49,7 @@
     "type": "git",
     "url": "https://github.com/gistahq/readydays-agent.git"
   },
-  "homepage": "https://www.readydays.com",
+  "homepage": "https://www.readydays.com/mcp",
   "bugs": {
     "url": "https://github.com/gistahq/readydays-agent/issues"
   },
